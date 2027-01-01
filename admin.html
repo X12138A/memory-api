@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>记忆库管理</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 32px;
+        }
+        .search-box {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .search-box input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .search-box input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .memory-list {
+            display: grid;
+            gap: 15px;
+        }
+        .memory-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+        .memory-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+        .memory-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .memory-type {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            color: white;
+        }
+        .type-achievement { background: #10b981; }
+        .type-daily { background: #3b82f6; }
+        .type-emotion { background: #ec4899; }
+        .type-technical { background: #8b5cf6; }
+        .type-preference { background: #f59e0b; }
+        .memory-time {
+            font-size: 12px;
+            color: #999;
+        }
+        .memory-content {
+            margin: 15px 0;
+            line-height: 1.6;
+            color: #333;
+        }
+        .memory-tags {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        .tag {
+            background: #f3f4f6;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            color: #666;
+        }
+        .memory-actions {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-edit {
+            background: #3b82f6;
+            color: white;
+        }
+        .btn-edit:hover {
+            background: #2563eb;
+        }
+        .btn-delete {
+            background: #ef4444;
+            color: white;
+        }
+        .btn-delete:hover {
+            background: #dc2626;
+        }
+        .btn-save {
+            background: #10b981;
+            color: white;
+        }
+        .btn-save:hover {
+            background: #059669;
+        }
+        .btn-cancel {
+            background: #6b7280;
+            color: white;
+        }
+        .btn-cancel:hover {
+            background: #4b5563;
+        }
+        .edit-mode {
+            background: #fef3c7;
+        }
+        .edit-textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 100px;
+        }
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 18px;
+            padding: 40px;
+        }
+        .empty {
+            text-align: center;
+            color: white;
+            font-size: 18px;
+            padding: 40px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 记忆库管理</h1>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="搜索记忆内容...">
+        </div>
+        
+        <div id="memoryList" class="memory-list">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '';
+        let allMemories = [];
+
+        // 加载所有记忆
+        async function loadMemories() {
+            try {
+                const response = await fetch(`${API_BASE}/memories`);
+                const data = await response.json();
+                allMemories = data.memories || [];
+                renderMemories(allMemories);
+            } catch (error) {
+                document.getElementById('memoryList').innerHTML = 
+                    '<div class="empty">加载失败，请刷新重试</div>';
+            }
+        }
+
+        // 渲染记忆列表
+        function renderMemories(memories) {
+            const listEl = document.getElementById('memoryList');
+            
+            if (memories.length === 0) {
+                listEl.innerHTML = '<div class="empty">暂无记忆</div>';
+                return;
+            }
+
+            listEl.innerHTML = memories.map(memory => `
+                <div class="memory-card" data-id="${memory.id}">
+                    <div class="memory-header">
+                        <span class="memory-type type-${memory.type}">${getTypeName(memory.type)}</span>
+                        <span class="memory-time">${formatTime(memory.created_at)}</span>
+                    </div>
+                    <div class="memory-content">${memory.content}</div>
+                    ${memory.tags && memory.tags.length > 0 ? `
+                        <div class="memory-tags">
+                            ${memory.tags.map(tag => `<span class="tag">#${tag}</span>`).join('')}
+                        </div>
+                    ` : ''}
+                    <div class="memory-actions">
+                        <button class="btn-edit" onclick="editMemory('${memory.id}')">编辑</button>
+                        <button class="btn-delete" onclick="deleteMemory('${memory.id}')">删除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 编辑记忆
+        function editMemory(id) {
+            const card = document.querySelector(`[data-id="${id}"]`);
+            const memory = allMemories.find(m => m.id === id);
+            
+            card.classList.add('edit-mode');
+            card.innerHTML = `
+                <div class="memory-header">
+                    <span class="memory-type type-${memory.type}">${getTypeName(memory.type)}</span>
+                    <span class="memory-time">${formatTime(memory.created_at)}</span>
+                </div>
+                <textarea class="edit-textarea" id="edit-${id}">${memory.content}</textarea>
+                <div class="memory-actions">
+                    <button class="btn-save" onclick="saveMemory('${id}')">保存</button>
+                    <button class="btn-cancel" onclick="loadMemories()">取消</button>
+                </div>
+            `;
+        }
+
+        // 保存记忆
+        async function saveMemory(id) {
+            const newContent = document.getElementById(`edit-${id}`).value.trim();
+            if (!newContent) {
+                alert('内容不能为空');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/memories/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: newContent })
+                });
+
+                if (response.ok) {
+                    loadMemories();
+                } else {
+                    alert('保存失败，请重试');
+                }
+            } catch (error) {
+                alert('保存失败，请重试');
+            }
+        }
+
+        // 删除记忆
+        async function deleteMemory(id) {
+            if (!confirm('确定要删除这条记忆吗？')) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/memories/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    loadMemories();
+                } else {
+                    alert('删除失败，请重试');
+                }
+            } catch (error) {
+                alert('删除失败，请重试');
+            }
+        }
+
+        // 搜索记忆
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const keyword = e.target.value.toLowerCase().trim();
+            if (!keyword) {
+                renderMemories(allMemories);
+                return;
+            }
+
+            const filtered = allMemories.filter(m => 
+                m.content.toLowerCase().includes(keyword) ||
+                (m.tags && m.tags.some(tag => tag.toLowerCase().includes(keyword)))
+            );
+            renderMemories(filtered);
+        });
+
+        // 格式化类型名称
+        function getTypeName(type) {
+            const names = {
+                achievement: '成就',
+                daily: '日常',
+                emotion: '情感',
+                technical: '技术',
+                preference: '偏好'
+            };
+            return names[type] || type;
+        }
+
+        // 格式化时间
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            const now = new Date();
+            const diff = now - date;
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            
+            if (days === 0) return '今天';
+            if (days === 1) return '昨天';
+            if (days < 7) return `${days}天前`;
+            
+            return date.toLocaleDateString('zh-CN');
+        }
+
+        // 页面加载时获取记忆
+        loadMemories();
+    </script>
+</body>
+</html>
